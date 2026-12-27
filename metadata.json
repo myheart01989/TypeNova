@@ -1,0 +1,6 @@
+{
+  "name": "TypeNova",
+  "description": "Learn Typing. Build Speed. Master Accuracy. A free interactive typing tutor platform with an 8-level curriculum, virtual keyboard, typing tests, games, progress analytics, and optional AI coach.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
