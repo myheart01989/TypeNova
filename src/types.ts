@@ -226,3 +226,11 @@ export interface UserProgress {
   lastLessonId: string | null;
   goalCompletedDates: Record<string, string[]>;
 }
+
+export interface SavedUserEntry {
+  id: string;
+  username: string;
+  createdAt: string;
+  lastActiveAt: string;
+}
+

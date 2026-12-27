@@ -166,3 +166,99 @@ export function parseImportedProgress(jsonText: string): { ok: true; data: UserP
     return { ok: false, error: 'Could not read JSON file. Please make sure the file is not corrupted.' };
   }
 }
+
+export const USERS_LIST_KEY = 'typenova_usernames_v1';
+export const ACTIVE_USER_KEY = 'typenova_active_user_v1';
+const USER_PROGRESS_PREFIX = 'typenova_user_progress_v1_';
+
+function userProgressKey(userId: string): string {
+  return `${USER_PROGRESS_PREFIX}${userId}`;
+}
+
+export function loadSavedUsers(): Array<{ id: string; username: string; createdAt: string; lastActiveAt: string }> {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(USERS_LIST_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter(
+        (u) =>
+          u &&
+          typeof u === 'object' &&
+          typeof u.id === 'string' &&
+          typeof u.username === 'string' &&
+          u.username.trim().length > 0
+      )
+      .map((u) => ({
+        id: String(u.id),
+        username: String(u.username).trim().slice(0, 30),
+        createdAt: typeof u.createdAt === 'string' ? u.createdAt : new Date().toISOString(),
+        lastActiveAt: typeof u.lastActiveAt === 'string' ? u.lastActiveAt : new Date().toISOString(),
+      }));
+  } catch {
+    return [];
+  }
+}
+
+export function saveUsersList(
+  users: Array<{ id: string; username: string; createdAt: string; lastActiveAt: string }>
+): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(USERS_LIST_KEY, JSON.stringify(users));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function loadActiveUserId(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    return window.localStorage.getItem(ACTIVE_USER_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function saveActiveUserId(userId: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(ACTIVE_USER_KEY, userId);
+  } catch {
+    // Ignore
+  }
+}
+
+export function loadUserProgress(userId: string): UserProgress | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(userProgressKey(userId));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<UserProgress>;
+    if (!parsed || typeof parsed !== 'object') return null;
+    return normalizeProgress(parsed);
+  } catch {
+    return null;
+  }
+}
+
+export function saveUserProgress(userId: string, progress: UserProgress): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(userProgressKey(userId), JSON.stringify(progress));
+  } catch {
+    // Ignore
+  }
+}
+
+export function deleteUserProgress(userId: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(userProgressKey(userId));
+  } catch {
+    // Ignore
+  }
+}
+

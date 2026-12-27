@@ -24,6 +24,7 @@ import {
   getWeakKeys,
 } from '../utils/typingMath';
 import { VirtualKeyboard } from '../components/VirtualKeyboard';
+import { AdSenseUnit } from '../components/AdSenseUnit';
 
 type RangeKey = '7d' | '14d' | '30d';
 
@@ -269,6 +270,8 @@ export function ProgressPage() {
           ))}
         </ul>
       </div>
+
+      <AdSenseUnit placement="inContent" format="horizontal" />
 
       {/* Recent History Table */}
       <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden">

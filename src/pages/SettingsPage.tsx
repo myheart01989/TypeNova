@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Sun,
   Moon,
@@ -19,9 +19,15 @@ export function SettingsPage() {
     resetAllProgress,
     importProgressData,
     showToast,
+    users,
+    setUserPickerOpen,
   } = useTypingStore();
 
   const [nameInput, setNameInput] = useState(progress.profileName);
+
+  useEffect(() => {
+    setNameInput(progress.profileName);
+  }, [progress.profileName]);
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -82,13 +88,22 @@ export function SettingsPage() {
 
       {/* Profile */}
       <section className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 space-y-4">
-        <h2 className="text-base font-display font-bold text-[#101828] dark:text-white">Learner Profile</h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-base font-display font-bold text-[#101828] dark:text-white">Learner Profile</h2>
+          <button
+            type="button"
+            onClick={() => setUserPickerOpen(true)}
+            className="text-xs font-semibold text-[#7657F6] hover:underline"
+          >
+            Switch or create username ({users.length} saved)
+          </button>
+        </div>
         <form onSubmit={handleSaveProfile} className="flex flex-col sm:flex-row gap-3">
           <input
             type="text"
             value={nameInput}
             onChange={(e) => setNameInput(e.target.value)}
-            maxLength={40}
+            maxLength={30}
             className="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:border-[#7657F6]"
           />
           <button

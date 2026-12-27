@@ -3,13 +3,25 @@ import type {
   GameId,
   NavRoute,
   NotificationItem,
+  SavedUserEntry,
   TypingResult,
   UserProgress,
   UserSettings,
 } from '../types';
 import { findNewlyUnlockedAchievements } from '../data/achievements';
 import { playAchievementFanfare, playSuccessChime } from '../utils/sound';
-import { createInitialProgress, loadProgress, saveProgress } from '../utils/storage';
+import {
+  createInitialProgress,
+  deleteUserProgress,
+  loadActiveUserId,
+  loadProgress,
+  loadSavedUsers,
+  loadUserProgress,
+  saveActiveUserId,
+  saveProgress,
+  saveUserProgress,
+  saveUsersList,
+} from '../utils/storage';
 import { getTodayKey, getYesterdayKey } from '../utils/typingMath';
 
 interface ToastMessage {
@@ -41,6 +53,13 @@ interface TypingStoreContextValue {
   resetAllProgress: () => void;
   importProgressData: (data: UserProgress) => void;
   toggleTheme: () => void;
+  users: SavedUserEntry[];
+  activeUserId: string;
+  userPickerOpen: boolean;
+  setUserPickerOpen: (open: boolean) => void;
+  switchUser: (userId: string) => void;
+  createUser: (username: string) => { ok: true } | { ok: false; error: string };
+  deleteUser: (userId: string) => void;
 }
 
 const TypingStoreContext = createContext<TypingStoreContextValue | null>(null);
@@ -49,17 +68,66 @@ function makeId(prefix: string): string {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
+function initUserState(): {
+  users: SavedUserEntry[];
+  activeUserId: string;
+  progress: UserProgress;
+} {
+  const existingUsers = loadSavedUsers();
+  const savedActiveId = loadActiveUserId();
+  const now = new Date().toISOString();
+
+  if (existingUsers.length > 0) {
+    const matched = existingUsers.find((u) => u.id === savedActiveId) ?? existingUsers[0];
+    const perUser = loadUserProgress(matched.id) ?? loadProgress();
+    return {
+      users: existingUsers,
+      activeUserId: matched.id,
+      progress: { ...perUser, profileName: matched.username },
+    };
+  }
+
+  const legacyProgress = loadProgress();
+  const initialUser: SavedUserEntry = {
+    id: 'user-default',
+    username: legacyProgress.profileName || 'Learner',
+    createdAt: legacyProgress.createdAt || now,
+    lastActiveAt: now,
+  };
+  saveUsersList([initialUser]);
+  saveActiveUserId(initialUser.id);
+  saveUserProgress(initialUser.id, legacyProgress);
+  return {
+    users: [initialUser],
+    activeUserId: initialUser.id,
+    progress: legacyProgress,
+  };
+}
+
 export function TypingStoreProvider({ children }: { children: React.ReactNode }) {
-  const [progress, setProgress] = useState<UserProgress>(() => loadProgress());
+  const [initialBoot] = useState(() => initUserState());
+  const [users, setUsers] = useState<SavedUserEntry[]>(initialBoot.users);
+  const [activeUserId, setActiveUserId] = useState<string>(initialBoot.activeUserId);
+  const [userPickerOpen, setUserPickerOpen] = useState(false);
+  const [progress, setProgress] = useState<UserProgress>(initialBoot.progress);
   const [activeRoute, setActiveRouteState] = useState<NavRoute>('dashboard');
   const [activeLessonId, setActiveLessonId] = useState<string | null>(null);
   const [practicePreset, setPracticePreset] = useState<{ categoryId: string; customText?: string } | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
-  // Persist to localStorage
+  // Persist active progress to both general key and per-user key
   useEffect(() => {
     saveProgress(progress);
-  }, [progress]);
+    saveUserProgress(activeUserId, progress);
+  }, [progress, activeUserId]);
+
+  useEffect(() => {
+    saveUsersList(users);
+  }, [users]);
+
+  useEffect(() => {
+    saveActiveUserId(activeUserId);
+  }, [activeUserId]);
 
   // Sync Tailwind v4 dark class on <html>
   useEffect(() => {
@@ -380,10 +448,88 @@ export function TypingStoreProvider({ children }: { children: React.ReactNode })
     }));
   }, []);
 
-  const setProfileName = useCallback((name: string) => {
-    const cleaned = name.trim().slice(0, 40) || 'Learner';
-    setProgress((prev) => ({ ...prev, profileName: cleaned }));
-  }, []);
+  const setProfileName = useCallback(
+    (name: string) => {
+      const cleaned = name.trim().slice(0, 30) || 'Learner';
+      setProgress((prev) => ({ ...prev, profileName: cleaned }));
+      setUsers((prev) =>
+        prev.map((u) => (u.id === activeUserId ? { ...u, username: cleaned, lastActiveAt: new Date().toISOString() } : u))
+      );
+    },
+    [activeUserId]
+  );
+
+  const switchUser = useCallback(
+    (userId: string) => {
+      const target = users.find((u) => u.id === userId);
+      if (!target) return;
+      saveUserProgress(activeUserId, progress);
+      const loaded = loadUserProgress(userId) ?? (() => {
+        const fresh = createInitialProgress();
+        fresh.profileName = target.username;
+        fresh.settings.theme = progress.settings.theme;
+        return fresh;
+      })();
+      loaded.profileName = target.username;
+      setActiveUserId(userId);
+      setProgress(loaded);
+      setUsers((prev) =>
+        prev.map((u) => (u.id === userId ? { ...u, lastActiveAt: new Date().toISOString() } : u))
+      );
+      showToast('Profile switched', `Welcome back, ${target.username}!`, 'info');
+    },
+    [users, activeUserId, progress, showToast]
+  );
+
+  const createUser = useCallback(
+    (rawName: string): { ok: true } | { ok: false; error: string } => {
+      const cleaned = rawName.trim().slice(0, 30);
+      if (cleaned.length < 2) {
+        return { ok: false, error: 'Please enter at least 2 characters for the username.' };
+      }
+      const duplicate = users.some((u) => u.username.toLowerCase() === cleaned.toLowerCase());
+      if (duplicate) {
+        return { ok: false, error: 'That username is already in the list. Select it above or choose another.' };
+      }
+      saveUserProgress(activeUserId, progress);
+      const now = new Date().toISOString();
+      const newId = makeId('user');
+      const newEntry: SavedUserEntry = {
+        id: newId,
+        username: cleaned,
+        createdAt: now,
+        lastActiveAt: now,
+      };
+      const fresh = createInitialProgress();
+      fresh.profileName = cleaned;
+      fresh.settings.theme = progress.settings.theme;
+      saveUserProgress(newId, fresh);
+      setUsers((prev) => [newEntry, ...prev]);
+      setActiveUserId(newId);
+      setProgress(fresh);
+      showToast('Profile created', `Now practicing as ${cleaned}.`, 'success');
+      return { ok: true };
+    },
+    [users, activeUserId, progress, showToast]
+  );
+
+  const deleteUser = useCallback(
+    (userId: string) => {
+      if (users.length <= 1) return;
+      const remaining = users.filter((u) => u.id !== userId);
+      deleteUserProgress(userId);
+      setUsers(remaining);
+      if (userId === activeUserId && remaining[0]) {
+        const nextUser = remaining[0];
+        const nextProgress = loadUserProgress(nextUser.id) ?? createInitialProgress();
+        nextProgress.profileName = nextUser.username;
+        setActiveUserId(nextUser.id);
+        setProgress(nextProgress);
+      }
+      showToast('Profile removed', 'The username has been removed from this browser.', 'info');
+    },
+    [users, activeUserId, showToast]
+  );
 
   const completeOnboarding = useCallback(() => {
     setProgress((prev) => ({ ...prev, onboardingCompleted: true }));
@@ -440,6 +586,13 @@ export function TypingStoreProvider({ children }: { children: React.ReactNode })
         resetAllProgress,
         importProgressData,
         toggleTheme,
+        users,
+        activeUserId,
+        userPickerOpen,
+        setUserPickerOpen,
+        switchUser,
+        createUser,
+        deleteUser,
       }}
     >
       {children}

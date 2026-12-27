@@ -1,0 +1,9 @@
+# TypeNova ads.txt — Authorized Digital Sellers
+#
+# IMPORTANT:
+# Do NOT publish fake publisher IDs.
+# After Google AdSense approves https://typenova-blue.vercel.app/,
+# uncomment the line below and replace 0000000000000000 with your real
+# 16-digit Google AdSense Publisher ID (from AdSense > Account > Account information).
+#
+# google.com, pub-0000000000000000, DIRECT, f08c47fec0942fa0

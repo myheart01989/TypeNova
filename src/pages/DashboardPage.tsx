@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { COURSE_LEVELS, LESSONS } from '../data/curriculum';
 import { useTypingStore } from '../hooks/useTypingStore';
+import { AdSenseUnit } from '../components/AdSenseUnit';
 import {
   formatDuration,
   formatShortDate,
@@ -419,6 +420,8 @@ export function DashboardPage() {
           </div>
         </div>
       </section>
+
+      <AdSenseUnit placement="inContent" format="horizontal" />
 
       {/* Recommended Next Lesson + Quick Actions */}
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">

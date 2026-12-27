@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   LayoutDashboard,
   BookOpen,
@@ -21,7 +21,6 @@ import {
   X,
   Keyboard,
   User,
-  Check,
   Trash2,
 } from 'lucide-react';
 import { ACHIEVEMENTS } from '../data/achievements';
@@ -29,6 +28,10 @@ import { LESSONS } from '../data/curriculum';
 import { PRACTICE_CATEGORIES } from '../data/practiceTexts';
 import { useTypingStore } from '../hooks/useTypingStore';
 import type { NavRoute } from '../types';
+import { UserPickerModal } from './UserPickerModal';
+import { AdSenseUnit } from './AdSenseUnit';
+import { LegalFooter } from './LegalFooter';
+import { isAutoAdsReady, loadAdSenseScript } from '../config/adsense';
 
 interface NavItem {
   id: NavRoute;
@@ -79,7 +82,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
     toggleTheme,
     markNotificationsRead,
     clearNotifications,
-    setProfileName,
+    setUserPickerOpen,
     toasts,
     dismissToast,
   } = useTypingStore();
@@ -88,11 +91,17 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [notifOpen, setNotifOpen] = useState(false);
-  const [profileOpen, setProfileOpen] = useState(false);
-  const [draftName, setDraftName] = useState(progress.profileName);
 
   const collapsed = progress.settings.sidebarCollapsed;
   const unreadCount = progress.notifications.filter((n) => !n.read).length;
+
+  useEffect(() => {
+    if (isAutoAdsReady()) {
+      void loadAdSenseScript();
+    }
+  }, []);
+
+  const showOuterAds = activeRoute !== 'test' && activeRoute !== 'games';
 
   const searchResults = useMemo<SearchResult[]>(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -198,12 +207,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
     setMobileMenuOpen(false);
   };
 
-  const handleSaveName = (e: React.FormEvent) => {
-    e.preventDefault();
-    setProfileName(draftName);
-    setProfileOpen(false);
-  };
-
   const renderSidebarContent = (isMobileDrawer = false) => (
     <div className="flex flex-col h-full">
       <div className={`h-16 flex items-center ${!isMobileDrawer && collapsed ? 'justify-center px-2' : 'justify-between px-4'} border-b border-slate-200/80 dark:border-slate-800`}>
@@ -289,6 +292,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
             );
           })}
         </div>
+
+        {!isMobileDrawer && !collapsed && (
+          <AdSenseUnit placement="sidebar" format="rectangle" className="mt-2" />
+        )}
       </nav>
 
       {!isMobileDrawer && (
@@ -399,7 +406,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 onClick={() => {
                   const next = !notifOpen;
                   setNotifOpen(next);
-                  setProfileOpen(false);
+                  setUserPickerOpen(false);
                   if (next && unreadCount > 0) markNotificationsRead();
                 }}
                 aria-label="Notifications"
@@ -461,71 +468,36 @@ export function Layout({ children }: { children: React.ReactNode }) {
               {progress.settings.theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
 
-            {/* Profile Button */}
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => {
-                  setDraftName(progress.profileName);
-                  setProfileOpen(!profileOpen);
-                  setNotifOpen(false);
-                }}
-                aria-label="User profile"
-                className="flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap"
-              >
-                <span className="w-7 h-7 rounded-lg bg-[#7657F6]/15 text-[#7657F6] flex items-center justify-center">
-                  <User className="w-3.5 h-3.5" />
-                </span>
-                <span className="hidden md:inline text-xs font-medium max-w-[110px] truncate">
-                  {progress.profileName}
-                </span>
-              </button>
-
-              {profileOpen && (
-                <>
-                  <div className="fixed inset-0 z-30" onClick={() => setProfileOpen(false)} />
-                  <div className="absolute right-0 mt-2 w-64 z-40 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl p-4 space-y-3">
-                    <form onSubmit={handleSaveName} className="space-y-2.5">
-                      <label className="block text-xs font-medium text-slate-600 dark:text-slate-300">
-                        Display name
-                      </label>
-                      <input
-                        type="text"
-                        value={draftName}
-                        onChange={(e) => setDraftName(e.target.value)}
-                        maxLength={40}
-                        className="w-full px-3 py-2 rounded-lg text-sm border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-[#101828] dark:text-white"
-                      />
-                      <button
-                        type="submit"
-                        className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#7657F6] hover:bg-[#6443EE] text-white text-xs font-medium transition-colors"
-                      >
-                        <Check className="w-3.5 h-3.5" />
-                        <span>Save name</span>
-                      </button>
-                    </form>
-                    <div className="pt-2 border-t border-slate-200 dark:border-slate-800">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setProfileOpen(false);
-                          setActiveRoute('settings');
-                        }}
-                        className="w-full text-left px-2 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-                      >
-                        Open preferences & backup
-                      </button>
-                    </div>
-                  </div>
-                </>
-              )}
-            </div>
+            {/* Profile Button (Opens User Picker Popup) */}
+            <button
+              type="button"
+              onClick={() => {
+                setNotifOpen(false);
+                setUserPickerOpen(true);
+              }}
+              aria-label="Select or create user name"
+              className="flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap"
+            >
+              <span className="w-7 h-7 rounded-lg bg-[#7657F6]/15 text-[#7657F6] flex items-center justify-center">
+                <User className="w-3.5 h-3.5" />
+              </span>
+              <span className="hidden md:inline text-xs font-medium max-w-[120px] truncate">
+                {progress.profileName}
+              </span>
+            </button>
           </div>
         </header>
 
         {/* Page Content */}
         <main className="flex-1 w-full max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24 lg:pb-10">
+          {showOuterAds && (
+            <AdSenseUnit placement="header" format="horizontal" className="mb-6" />
+          )}
           {children}
+          {showOuterAds && (
+            <AdSenseUnit placement="footer" format="horizontal" className="mt-8" />
+          )}
+          <LegalFooter />
         </main>
       </div>
 
@@ -636,6 +608,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           ))}
         </div>
       )}
+      <UserPickerModal />
     </div>
   );
 }

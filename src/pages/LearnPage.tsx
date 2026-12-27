@@ -3,6 +3,7 @@ import { CheckCircle2, ChevronRight, Star, BookOpen, Play } from 'lucide-react';
 import { COURSE_LEVELS, getLessonById, getLessonsByLevel } from '../data/curriculum';
 import { useTypingStore } from '../hooks/useTypingStore';
 import { LessonPlayer } from '../components/LessonPlayer';
+import { AdSenseUnit } from '../components/AdSenseUnit';
 
 export function LearnPage() {
   const { progress, activeLessonId, openLesson, closeLesson } = useTypingStore();
@@ -194,6 +195,8 @@ export function LearnPage() {
           );
         })}
       </div>
+
+      <AdSenseUnit placement="inContent" format="horizontal" />
     </div>
   );
 }

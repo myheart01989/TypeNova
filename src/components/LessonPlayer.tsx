@@ -13,6 +13,7 @@ import { useTypingStore } from '../hooks/useTypingStore';
 import type { Lesson } from '../types';
 import { BeginnerVisual } from './BeginnerVisual';
 import { TypingArea, type TypingFinishPayload } from './TypingArea';
+import { AdSenseUnit } from './AdSenseUnit';
 
 interface LessonPlayerProps {
   lesson: Lesson;
@@ -340,6 +341,8 @@ export function LessonPlayer({ lesson, onBack, onSelectLesson }: LessonPlayerPro
           </div>
         </div>
       )}
+
+      <AdSenseUnit placement="lessonBelow" format="auto" className="mt-8" />
     </div>
   );
 }
