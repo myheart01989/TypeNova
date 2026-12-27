@@ -70,7 +70,7 @@ export function loadAdSenseScript(): Promise<boolean> {
   }
 
   const existing = document.querySelector<HTMLScriptElement>(
-    'script[data-typenova-adsense="true"]'
+    'script[data-typenova-adsense="true"], script[src*="pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"]'
   );
   if (existing) {
     return Promise.resolve(true);
